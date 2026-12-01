@@ -193,6 +193,20 @@ var errNotParsed = errors.New("x509: missing ASN.1 contents; use ParseCertificat
 
 // VerifyOptions contains parameters for Certificate.Verify.
 type VerifyOptions struct {
+	// MTCOptions lists additional recognized MTC authority OID/hash mappings.
+	// The standard SHA-256 extension is always understood. These mappings do
+	// not confer trust in an issuer, Roots and all PKIX checks still apply.
+	MTCOptions []MTCOptions
+	// MTCTrustedSubtrees supplies authenticated roots for landmark-relative
+	// certificates. Never populate this from an unsigned landmark publication.
+	MTCTrustedSubtrees []MTCTrustedSubtree
+
+	// MTCRevokedRanges adds caller-trusted, per-CA serial denials. These are
+	// checked even for landmark-relative certificates and directly trusted MTCs.
+	// The caller authenticates and refreshes this policy, Verify does not fetch it.
+	// Certificate-level CRL/OCSP checking remains the caller's responsibility.
+	MTCRevokedRanges []MTCRevokedRange
+
 	// DNSName, if set, is checked against the leaf certificate with
 	// Certificate.VerifyHostname or the platform verifier.
 	DNSName string
@@ -449,8 +463,11 @@ func domainToReverseLabels(domain string) (reverseLabels []string, ok bool) {
 // isValid performs validity checks on c given that it is a candidate to append
 // to the chain in currentChain.
 func (c *Certificate) isValid(certType int, currentChain []*Certificate, opts *VerifyOptions) error {
-	if len(c.UnhandledCriticalExtensions) > 0 {
-		return UnhandledCriticalExtension{}
+	if err := c.checkMTCCriticalExtensions(opts.MTCOptions); err != nil {
+		return err
+	}
+	if err := c.checkMTCRevocation(opts.MTCRevokedRanges); err != nil {
+		return err
 	}
 
 	if len(currentChain) > 0 {
@@ -564,7 +581,7 @@ func (c *Certificate) Verify(opts VerifyOptions) ([][]*Certificate, error) {
 	}
 
 	// Use platform verifiers, where available, if Roots is from SystemCertPool.
-	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
+	if (runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "ios") && len(opts.MTCOptions) == 0 && len(opts.MTCTrustedSubtrees) == 0 && len(opts.MTCRevokedRanges) == 0 && !isMTCCertificate(c) {
 		// Don't use the system verifier if the system pool was replaced with a non-system pool,
 		// i.e. if SetFallbackRoots was called with x509usefallbackroots=1.
 		systemPool := systemRootsPool()
@@ -753,7 +770,7 @@ func (c *Certificate) buildChains(currentChain []*Certificate, sigChecks *int, o
 			return
 		}
 
-		if err := c.CheckSignatureFrom(candidate.cert); err != nil {
+		if err := c.checkSignatureFromWithMTC(candidate.cert, opts.MTCOptions, opts.MTCTrustedSubtrees, opts.MTCRevokedRanges); err != nil {
 			if hintErr == nil {
 				hintErr = err
 				hintCert = candidate.cert

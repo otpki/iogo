@@ -1324,6 +1324,10 @@ func (c *Certificate) hasSANExtension() bool {
 // This is a low-level API that performs very limited checks, and not a full
 // path verifier. Most users should use [Certificate.Verify] instead.
 func (c *Certificate) CheckSignatureFrom(parent *Certificate) error {
+	return c.checkSignatureFromWithMTC(parent, nil, nil, nil)
+}
+
+func (c *Certificate) checkX509SignatureFrom(parent *Certificate) error {
 	// RFC 5280, 4.2.1.9:
 	// "If the basic constraints extension is not present in a version 3
 	// certificate, or the extension is present but the cA boolean is not
@@ -2010,11 +2014,15 @@ func subjectBytes(cert *Certificate) ([]byte, error) {
 // Identifier to use for signing, based on the key type. If sigAlgo is not zero
 // then it overrides the default.
 func signingParamsForKey(key crypto.Signer, sigAlgo SignatureAlgorithm) (SignatureAlgorithm, pkix.AlgorithmIdentifier, error) {
+	return signingParamsForPublicKey(key.Public(), sigAlgo)
+}
+
+func signingParamsForPublicKey(public crypto.PublicKey, sigAlgo SignatureAlgorithm) (SignatureAlgorithm, pkix.AlgorithmIdentifier, error) {
 	var ai pkix.AlgorithmIdentifier
 	var pubType PublicKeyAlgorithm
 	var defaultAlgo SignatureAlgorithm
 
-	switch pub := key.Public().(type) {
+	switch pub := public.(type) {
 	case *rsa.PublicKey:
 		pubType = RSA
 		defaultAlgo = SHA256WithRSA
