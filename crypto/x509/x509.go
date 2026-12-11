@@ -529,6 +529,20 @@ var (
 type signFunc func(signer crypto.Signer, rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error)
 type verifyFunc func(pub crypto.PublicKey, message []byte, signature []byte, opts any) error
 
+// unwrapSigner strips signer adapters that wrap another crypto.Signer, such as
+// a context-bound decorator, so sign functions can recognize native private
+// key types. The wrapped signer itself remains the signing target so adapter
+// state (for example an operation context) is not lost.
+func unwrapSigner(signer crypto.Signer) crypto.Signer {
+	for {
+		unwrapper, ok := signer.(interface{ Unwrap() crypto.Signer })
+		if !ok {
+			return signer
+		}
+		signer = unwrapper.Unwrap()
+	}
+}
+
 var noOpSigner = func(signer crypto.Signer, rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	return nil, fmt.Errorf("unimplemented")
 }
@@ -582,7 +596,7 @@ var signatureAlgorithmDetails = []struct {
 
 	{SHAKE128WithRSAPSS, "RSASSA-PSS-SHAKE128", oidSignatureRSAPSSSHAKE128, pssParametersSHAKE128, RSA, crypto.Hash(0), true, true, iogoCrypto.SHAKE128,
 		func(signer crypto.Signer, rand io.Reader, msg []byte, opts crypto.SignerOpts) ([]byte, error) {
-			if pk, ok := signer.(*rsa.PrivateKey); ok {
+			if pk, ok := unwrapSigner(signer).(*rsa.PrivateKey); ok {
 				hashed, err := iogoCrypto.DoHash(iogoCrypto.SHAKE128, msg)
 				if err != nil {
 					return nil, err
@@ -615,7 +629,7 @@ var signatureAlgorithmDetails = []struct {
 	},
 	{SHAKE256WithRSAPSS, "RSASSA-PSS-SHAKE256", oidSignatureRSAPSSSHAKE256, pssParametersSHAKE256, RSA, crypto.Hash(0), true, true, iogoCrypto.SHAKE256,
 		func(signer crypto.Signer, rand io.Reader, msg []byte, opts crypto.SignerOpts) ([]byte, error) {
-			if pk, ok := signer.(*rsa.PrivateKey); ok {
+			if pk, ok := unwrapSigner(signer).(*rsa.PrivateKey); ok {
 				hashed, err := iogoCrypto.DoHash(iogoCrypto.SHAKE256, msg)
 				if err != nil {
 					return nil, err
@@ -653,10 +667,11 @@ var signatureAlgorithmDetails = []struct {
 			if err != nil {
 				return nil, err
 			}
-			if pk, ok := signer.(*ecdsa.PrivateKey); ok {
+			native := unwrapSigner(signer)
+			if pk, ok := native.(*ecdsa.PrivateKey); ok {
 				return ecdsa.SignASN1(rand, pk, hashed)
 			}
-			if pk, ok := signer.(*circlEcdsa.PrivateKey); ok {
+			if pk, ok := native.(*circlEcdsa.PrivateKey); ok {
 				return circlEcdsa.SignASN1(rand, pk, hashed)
 			}
 			return signer.Sign(rand, msg, &ExtendedSignerOpts{
@@ -684,10 +699,11 @@ var signatureAlgorithmDetails = []struct {
 			if err != nil {
 				return nil, err
 			}
-			if pk, ok := signer.(*ecdsa.PrivateKey); ok {
+			native := unwrapSigner(signer)
+			if pk, ok := native.(*ecdsa.PrivateKey); ok {
 				return ecdsa.SignASN1(rand, pk, hashed)
 			}
-			if pk, ok := signer.(*circlEcdsa.PrivateKey); ok {
+			if pk, ok := native.(*circlEcdsa.PrivateKey); ok {
 				return circlEcdsa.SignASN1(rand, pk, hashed)
 			}
 			return signer.Sign(rand, msg, &ExtendedSignerOpts{
