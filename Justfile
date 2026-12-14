@@ -34,15 +34,15 @@ tools *tags: aqua
 # Build / check recipes
 # -----------------------------
 
-# gofmt -w over the tree (upstream Go style, no gofumpt)
+# Format source files, excluding ignored tool downloads (upstream Go style).
 format:
-    gofmt -w .
+    git ls-files -z --cached --others --exclude-standard -- '*.go' | xargs -0 gofmt -w
 
 alias fmt := format
 
 # empty gofmt -l output means formatted
 format-check:
-    test -z "$(gofmt -l .)"
+    test -z "$(git ls-files -z --cached --others --exclude-standard -- '*.go' | xargs -0 gofmt -l)"
 
 # plain vet — the upstream Go tree is not golangci-clean
 lint:
