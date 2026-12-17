@@ -16,8 +16,6 @@ import (
 	"github.com/cloudflare/circl/sign/dilithium/mode3"
 	"github.com/cloudflare/circl/sign/dilithium/mode5"
 	"github.com/cloudflare/circl/sign/ed448"
-	"github.com/cloudflare/circl/sign/eddilithium2"
-	"github.com/cloudflare/circl/sign/eddilithium3"
 	"github.com/cloudflare/circl/sign/slhdsa"
 )
 
@@ -35,8 +33,6 @@ var circlSchemes = [...]struct {
 }{
 	//	PureSLHDSA
 	{PureEd448, Ed448, ed448.Scheme()},
-	{PureEdDilithium2, EdDilithium2, eddilithium2.Scheme()},
-	{PureEdDilithium3, EdDilithium3, eddilithium3.Scheme()},
 	{PureDilithium2, Dilithium2, mode2.Scheme()},
 	{PureDilithium3, Dilithium3, mode3.Scheme()},
 	{PureDilithium5, Dilithium5, mode5.Scheme()},

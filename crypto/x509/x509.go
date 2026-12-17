@@ -280,8 +280,8 @@ const (
 	MLDSA65
 	MLDSA87
 	PureEd448
-	PureEdDilithium2
-	PureEdDilithium3
+	_ // Former signature algorithm.
+	_ // Former signature algorithm.
 	PureDilithium2
 	PureDilithium3
 	PureDilithium5
@@ -390,8 +390,8 @@ const (
 	Ed25519
 	MLDSA
 	Ed448
-	EdDilithium2
-	EdDilithium3
+	_ // Former public key algorithm.
+	_ // Former public key algorithm.
 	Dilithium2
 	Dilithium3
 	Dilithium5
@@ -418,8 +418,6 @@ var publicKeyAlgoName = [...]string{
 	Ed25519:         "Ed25519",
 	MLDSA:           "ML-DSA",
 	Ed448:           "Ed448",
-	EdDilithium2:    "Ed25519-Dilithium2",
-	EdDilithium3:    "Ed558-Dilithium3",
 	Dilithium2:      "Dilithium2",
 	Dilithium3:      "Dilithium3",
 	Dilithium5:      "Dilithium5",
